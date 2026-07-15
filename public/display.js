@@ -562,12 +562,29 @@ function renderHud() {
 function setupShare(playUrl, code) {
   const btn = document.getElementById("shareBtn");
   const msg = document.getElementById("shareMsg");
-  const text = `Ikutan Cebong Race! Buka ${playUrl} lalu masukin kode ${code}`;
+  // URL carries the code so scanning drops the player straight into the game.
+  const joinUrl = `${playUrl}?code=${code}`;
+  const text = `Ikutan Cebong Race! Buka ${joinUrl}`;
+
+  // Render the QR (encodes the code-carrying URL) using the vendored library.
+  try {
+    const qr = qrcode(0, "M");        // type auto, medium error correction
+    qr.addData(joinUrl);
+    qr.make();
+    // Scale so the QR fills the 180px img crisply.
+    const img = document.getElementById("qr");
+    img.src = qr.createDataURL(6, 8);
+  } catch (e) {
+    // If the QR lib failed to load, just hide the QR block — link still works.
+    const w = document.getElementById("qrWrap");
+    if (w) w.style.display = "none";
+  }
+
   btn.onclick = async () => {
     // Native share sheet on mobile/supported browsers; clipboard fallback otherwise.
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Cebong Race", text, url: playUrl });
+        await navigator.share({ title: "Cebong Race", text, url: joinUrl });
         return;
       }
     } catch { /* user cancelled share — fall through to clipboard */ }
@@ -575,7 +592,7 @@ function setupShare(playUrl, code) {
       await navigator.clipboard.writeText(text);
       msg.textContent = "✓ Link tersalin ke clipboard!";
     } catch {
-      msg.textContent = playUrl;
+      msg.textContent = joinUrl;
     }
     setTimeout(() => { msg.textContent = ""; }, 3000);
   };

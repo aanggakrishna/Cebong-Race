@@ -37,14 +37,42 @@ const errEl = document.getElementById("err");
 document.getElementById("goBtn").onclick = tryJoin;
 codeIn.addEventListener("keydown", (e) => { if (e.key === "Enter") tryJoin(); });
 
-function tryJoin() {
+// If the QR/URL carried a code (?code=XXXX), pre-fill it and join automatically.
+const urlCode = (new URLSearchParams(location.search).get("code") || "").trim().toUpperCase();
+let motionAsked = false;
+if (urlCode.length === 4) {
+  codeIn.value = urlCode;
+  // Join as soon as the socket is ready (auto — no tap needed).
+  const autoJoin = () => tryJoin(true);
+  if (ws.readyState === ws.OPEN) autoJoin();
+  else ws.addEventListener("open", autoJoin, { once: true });
+}
+
+function tryJoin(auto) {
   const code = codeIn.value.trim().toUpperCase();
-  if (code.length !== 4) { errEl.textContent = "Enter the 4-letter code."; return; }
-  if (ws.readyState !== ws.OPEN) { errEl.textContent = "Connecting… try again."; return; }
+  if (code.length !== 4) { errEl.textContent = "Masukin kode 4 huruf."; return; }
+  if (ws.readyState !== ws.OPEN) {
+    if (auto) { ws.addEventListener("open", () => tryJoin(true), { once: true }); return; }
+    errEl.textContent = "Menyambung… coba lagi."; return;
+  }
   errEl.textContent = "";
-  // Request motion sensors NOW — iOS 13+ only grants this from inside a user gesture.
-  enableMotion().then(setMotionStatus);
-  ws.send(JSON.stringify({ t: "join", code, name: nameIn.value.trim() || "Sperm" }));
+  // Request motion sensors. iOS 13+ only grants this from a user gesture — on an
+  // auto-join (from QR) there's no gesture yet, so the first tap on the pad
+  // (see armMotionOnFirstTap) re-attempts it. Android grants without a gesture.
+  if (!motionAsked) { motionAsked = true; enableMotion().then(setMotionStatus); }
+  ws.send(JSON.stringify({ t: "join", code, name: nameIn.value.trim() || "Cebong" }));
+}
+
+// After an auto-join, the first touch anywhere on the controller re-tries the
+// motion permission (a real user gesture), so iOS players still get sensors.
+function armMotionOnFirstTap() {
+  const retry = () => {
+    if (!motion.active) enableMotion().then(setMotionStatus);
+    padEl.removeEventListener("touchstart", retry);
+    padEl.removeEventListener("mousedown", retry);
+  };
+  padEl.addEventListener("touchstart", retry, { passive: true });
+  padEl.addEventListener("mousedown", retry);
 }
 
 ws.onmessage = (ev) => {
@@ -54,8 +82,10 @@ ws.onmessage = (ev) => {
     pid = m.pid;
     joinEl.style.display = "none";
     padEl.classList.add("on");
-    document.getElementById("meName").textContent = nameIn.value.trim() || "Sperm";
+    document.getElementById("meName").textContent = nameIn.value.trim() || "Cebong";
     startSending();
+    // On auto-join (from QR), iOS needs a real tap to grant motion — arm it.
+    if (!motion.active) armMotionOnFirstTap();
   } else if (m.t === "join_err") {
     errEl.textContent = m.reason || "Could not join.";
   } else if (m.t === "room_closed") {
