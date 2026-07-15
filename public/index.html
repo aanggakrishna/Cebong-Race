@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CEBONG RACE — Arena Screen</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #1c0812; overflow: hidden;
+    font-family: "Courier New", monospace; color: #e8e8f0; }
+  #wrap { position: relative; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+  /* Lobby overlay */
+  #lobby { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 24px; text-align: center;
+    background: radial-gradient(circle at 50% 40%, #3a0f22, #1c0812); }
+  #lobby h1 { font-size: clamp(28px, 6vw, 64px); letter-spacing: 4px;
+    color: #ffd15c; text-shadow: 4px 4px 0 #d1005c, 8px 8px 0 #7a0d3c; }
+  #lobby p { font-size: clamp(13px, 2vw, 18px); color: #d9a; max-width: 640px; line-height: 1.7; }
+  .codebox { font-size: clamp(48px, 12vw, 120px); letter-spacing: 12px; color: #ff8fce;
+    text-shadow: 3px 3px 0 #7a0d3c; padding: 8px 24px; border: 4px solid #ff8fce;
+    background: #2a0818; }
+  .hint { font-size: 14px; color: #a68; }
+  .url { color: #ffd15c; }
+  #players { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; max-width: 80vw; }
+  .pcard { border: 2px solid #634; padding: 8px 14px; background: #2a0818; font-size: 14px; }
+  #startBtn { font-family: inherit; font-size: 20px; letter-spacing: 2px; padding: 14px 40px;
+    background: #ffd15c; color: #201400; border: none; cursor: pointer; font-weight: bold;
+    box-shadow: 4px 4px 0 #a06a00; }
+  #startBtn:active { transform: translate(4px, 4px); box-shadow: none; }
+  #startBtn:disabled { background: #634; color: #a89; box-shadow: none; cursor: not-allowed; }
+
+  /* HUD */
+  #hud { position: absolute; top: 0; left: 0; right: 0; padding: 10px;
+    display: flex; gap: 10px; flex-wrap: wrap; pointer-events: none; }
+  .phud { background: rgba(28,8,18,.78); border: 2px solid #634; padding: 6px 10px;
+    min-width: 150px; }
+  .phud .nm { font-size: 13px; font-weight: bold; }
+  .bar { height: 8px; background: #2a0818; margin-top: 3px; position: relative; }
+  .bar > i { display: block; height: 100%; }
+  .xpf { background: #ff8fce; }
+
+  /* Right-side leaderboard (closest to the egg) */
+  #leader { position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
+    width: 210px; background: rgba(28,8,18,.85); border: 3px solid #ff8fce;
+    border-radius: 8px; padding: 10px 12px; pointer-events: none; display: none; }
+  #leader h3 { font-size: 13px; color: #ffd15c; letter-spacing: 2px; text-align: center;
+    margin-bottom: 8px; text-transform: uppercase; }
+  .lrow { display: flex; align-items: center; gap: 8px; padding: 4px 0;
+    border-top: 1px solid #43202f; font-size: 13px; }
+  .lrow:first-of-type { border-top: none; }
+  .lrank { width: 22px; font-weight: bold; color: #a89; text-align: center; }
+  .lrow.p1 .lrank { color: #ffd15c; font-size: 15px; }
+  .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lpct { font-size: 11px; color: #a89; }
+  .ldot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Share button on the lobby */
+  #shareBtn { font-family: inherit; font-size: 14px; letter-spacing: 1px; padding: 8px 20px;
+    background: #2a0818; color: #ff8fce; border: 2px solid #ff8fce; cursor: pointer;
+    margin-top: 4px; }
+  #shareBtn:active { transform: translateY(2px); }
+  #shareMsg { font-size: 12px; color: #5cff8f; min-height: 14px; }
+
+  /* Result overlay */
+  #resultBanner { position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 20px; text-align: center;
+    background: radial-gradient(circle at 50% 40%, rgba(58,15,34,.94), rgba(28,8,18,.97)); }
+  #resultBanner #rTitle { font-size: clamp(40px, 9vw, 96px); color: #ff8fce;
+    text-shadow: 4px 4px 0 #7a0d3c; letter-spacing: 6px; }
+  #resultBanner #rWho { font-size: clamp(20px, 4vw, 36px); }
+  #againBtn { font-family: inherit; font-size: 20px; letter-spacing: 2px; padding: 14px 40px;
+    background: #ffd15c; color: #201400; border: none; cursor: pointer; font-weight: bold;
+    box-shadow: 4px 4px 0 #a06a00; }
+  #againBtn:active { transform: translate(4px, 4px); box-shadow: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+
+  <div id="lobby">
+    <h1>CEBONG RACE</h1>
+    <p>Layar ini lintasannya — start di bawah, sel telur di atas. Ambil HP-mu, buka
+       controller, masukin kode room. Semua nonton layar ini; HP cuma jadi stik. Cebong
+       pertama yang nyampe sel telur menang.</p>
+    <div class="codebox" id="code">····</div>
+    <div class="hint">Di HP buka <span class="url" id="joinUrl">http://&lt;laptop-ip&gt;:3000/play</span></div>
+    <button id="shareBtn">📋 SHARE LINK</button>
+    <div id="shareMsg"></div>
+    <div id="players"></div>
+    <button id="startBtn" disabled>WAITING FOR SWIMMERS…</button>
+  </div>
+
+  <div id="hud"></div>
+
+  <div id="leader">
+    <h3>🏁 Terdepan</h3>
+    <div id="leaderRows"></div>
+  </div>
+
+  <div id="resultBanner">
+    <div id="rTitle">FERTILIZED!</div>
+    <div id="rWho"></div>
+    <button id="againBtn">RACE AGAIN</button>
+  </div>
+</div>
+
+<script src="/display.js"></script>
+</body>
+</html>

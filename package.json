@@ -1,0 +1,13 @@
+{
+  "name": "second-screen-brawler",
+  "version": "1.0.0",
+  "description": "Asymmetric second-screen 8-bit RPG brawler. Laptop = arena screen, phone = gamepad.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

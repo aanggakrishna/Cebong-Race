@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>CEBONG RACE — Controller</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; touch-action: none; }
+  html, body { height: 100%; overflow: hidden; background: #1c0812;
+    font-family: "Courier New", monospace; color: #e8e8f0; }
+
+  /* Join screen */
+  #join { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px; padding: 24px;
+    background: radial-gradient(circle at 50% 35%, #3a0f22, #1c0812); }
+  #join h1 { color: #ff8fce; letter-spacing: 3px; text-shadow: 3px 3px 0 #7a0d3c; font-size: 28px; }
+  #join p { color: #d9a; font-size: 13px; text-align: center; line-height: 1.6; }
+  #join input { font-family: inherit; font-size: 32px; letter-spacing: 8px; text-align: center;
+    text-transform: uppercase; width: 220px; padding: 12px; background: #2a0818; color: #ff8fce;
+    border: 3px solid #ff8fce; }
+  #nameIn { font-size: 18px !important; letter-spacing: 2px !important; width: 220px; color:#e8e8f0 !important;
+    border-color:#634 !important; }
+  #join button { font-family: inherit; font-size: 20px; letter-spacing: 2px; padding: 12px 36px;
+    background: #ffd15c; color: #201400; border: none; font-weight: bold; box-shadow: 4px 4px 0 #a06a00; }
+  #join button:active { transform: translate(4px,4px); box-shadow: none; }
+  #err { color: #ff5c5c; font-size: 13px; min-height: 16px; }
+
+  /* Controller */
+  #pad { position: absolute; inset: 0; display: none; }
+  #pad.on { display: block; }
+  #status { position: absolute; top: 8px; left: 0; right: 0; text-align: center;
+    font-size: 12px; color: #a68; letter-spacing: 1px; }
+  #status .me { color: #ffd15c; }
+  #ctrlMode { position: absolute; top: 24px; left: 0; right: 0; text-align: center;
+    font-size: 10px; color: #ff8fce; letter-spacing: .5px; }
+  body.motion-on #stickZone, body.motion-on #bSwim { opacity: .35; }
+  body.motion-on #steerHint { display: none; }
+
+  /* Left: analog steering zone */
+  #stickZone { position: absolute; left: 0; bottom: 0; width: 50%; height: 100%; }
+  #stickBase { position: absolute; width: 140px; height: 140px; border-radius: 50%;
+    border: 3px solid #634; background: rgba(42,8,24,.5); transform: translate(-50%,-50%);
+    display: none; }
+  #stickNub { position: absolute; width: 62px; height: 62px; border-radius: 50%;
+    background: #ff8fce; border: 3px solid #ffc0e3; transform: translate(-50%,-50%);
+    display: none; box-shadow: 0 0 18px #ff8fce8; }
+  #steerHint { position: absolute; left: 25%; bottom: 40%; transform: translateX(-50%);
+    color: #634; font-size: 13px; text-align: center; pointer-events: none; letter-spacing: 1px; }
+
+  /* Center: live mini-view of the player's own sperm */
+  #viewWrap { position: absolute; top: 44px; left: 50%; transform: translateX(-50%);
+    width: 168px; height: 168px; border: 3px solid #634; border-radius: 10px;
+    background: #1c0812; overflow: hidden; }
+  #view { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  #viewLabel { position: absolute; top: 216px; left: 0; right: 0; text-align: center;
+    font-size: 11px; color: #a68; letter-spacing: 1px; }
+  #dbg { position: absolute; top: 236px; left: 4px; right: 4px; font-size: 9px; line-height: 1.3;
+    color: #8f8; background: rgba(0,0,0,.7); padding: 6px; border-radius: 4px;
+    white-space: pre; display: none; pointer-events: none; }
+
+  /* Right: action buttons */
+  #btns { position: absolute; right: 14px; bottom: 20px; width: 46%; height: 74%; }
+  .btn { position: absolute; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-weight: bold; letter-spacing: 1px; border: 4px solid;
+    text-align: center; line-height: 1.05; font-size: 16px; }
+  .btn:active { transform: scale(.94); }
+  .btn.cool { filter: grayscale(.8) brightness(.45); }
+  /* SWIM: big primary, hold to thrust */
+  #bSwim { width: 116px; height: 116px; right: 2px; bottom: 4px;
+    background: #203a4a; border-color: #5cffe8; color: #d7fff9; font-size: 18px; }
+  /* ATTACK: tail-whip rivals in front */
+  #bAtk { width: 96px; height: 96px; right: 108px; bottom: 24px;
+    background: #4a2020; border-color: #ff5c5c; color: #ffd7d7; }
+  /* BURST: one-shot lunge with cooldown */
+  #bBurst { width: 84px; height: 84px; right: 30px; bottom: 120px;
+    background: #4a2038; border-color: #ff5cd1; color: #ffd7f2; }
+
+  #big { position: absolute; top: 44%; left: 0; right: 0; text-align: center;
+    font-size: 30px; color: #ff8fce; text-shadow: 3px 3px 0 #7a0d3c; pointer-events: none;
+    letter-spacing: 3px; }
+</style>
+</head>
+<body>
+<div id="join">
+  <h1>CEBONG RACE</h1>
+  <p>Masukin kode 4 huruf dari layar besar, lalu pegang HP tegak.
+     <b>Kocok</b> buat renang (makin cepat kocok = makin cepat), <b>miringkan</b> kiri/kanan buat belok,
+     <b>hentak</b> ke depan buat nyerang. Tetap lihat layar besar. Cebong pertama nyampe sel telur menang.</p>
+  <input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" />
+  <input id="nameIn" maxlength="10" placeholder="your name" autocomplete="off" />
+  <button id="goBtn">JOIN &amp; ENABLE MOTION</button>
+  <div id="err"></div>
+</div>
+
+<div id="pad">
+  <div id="status">swimming as <span class="me" id="meName">–</span></div>
+  <div id="ctrlMode">enabling motion…</div>
+
+  <div id="viewWrap"><canvas id="view" width="84" height="84"></canvas></div>
+  <div id="viewLabel">your view</div>
+  <pre id="dbg"></pre>
+
+  <div id="stickZone">
+    <div id="steerHint">◄ touch &amp; drag<br>to steer ►</div>
+    <div id="stickBase"></div>
+    <div id="stickNub"></div>
+  </div>
+
+  <div id="btns">
+    <div class="btn" id="bBurst">BURST</div>
+    <div class="btn" id="bAtk">WHIP</div>
+    <div class="btn" id="bSwim">SWIM</div>
+  </div>
+
+  <div id="big"></div>
+</div>
+
+<script src="/controller.js"></script>
+</body>
+</html>
