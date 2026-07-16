@@ -126,6 +126,10 @@ function handleFeedback(d) {
     showBig("K.O.");
   } else if (d.event === "respawn") {
     showBig("");
+  } else if (d.event === "miss") {
+    buzz([50, 30, 50]);
+    flashScreen("#ff000038");
+    showBig("MELESET!", 1200);
   } else if (d.event === "win") {
     buzz([60, 40, 120]);
     showBig("YOU MADE IT!");

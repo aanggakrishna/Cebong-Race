@@ -298,7 +298,7 @@ function update() {
 
     // Progress + finish check
     p.progress = Math.max(0, Math.min(1, (START_Y - p.y) / (START_Y - EGG.y)));
-    if (!winner && dist(p.x, p.y, EGG.x, EGG.y) < EGG.r + 6) {
+    if (!winner && dist(p.x, p.y, EGG.x, EGG.y) < EGG.r + 8) {
       p.finished = true;
       winner = p.pid;
       finishOrder.push(p.pid);
@@ -308,6 +308,15 @@ function update() {
       // Tell everyone the outcome
       for (const q of players.values()) fb(q.pid, { event: q.pid === p.pid ? "win" : "lose" });
       showResults();
+    } else if (!p.finished && p.y < EGG.y - EGG.r) {
+      // Swam past the egg without entering it — missed. Bounce back to just
+      // below the egg so they get another close-range attempt, and tell the
+      // phone it whiffed.
+      p.y = EGG.y + EGG.r + 40;
+      p.x = EGG.x + (Math.random() * 50 - 25);
+      p.vx = 0; p.vy = 0; p.stun = 8;
+      fx.push({ type: "pop", x: p.x, y: p.y, life: 16, color: "#ff5c5c" });
+      fb(p.pid, { event: "miss" });
     }
   }
 
